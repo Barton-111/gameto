@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>无尽塔防 · 挂机版</title>
+<style>
+:root{
+  --bg:#0f131c; --panel:#171d2b; --panel2:#202a3d; --line:#2b3650;
+  --txt:#e9edf5; --dim:#93a1bb; --gold:#ffd166; --gem:#7ad7ff;
+  --green:#7ee081; --red:#ff6b6b; --accent:#4cc9f0;
+}
+*{box-sizing:border-box; user-select:none; -webkit-user-select:none}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--txt);overflow:hidden;
+  font:14px/1.5 system-ui,"Segoe UI","Microsoft YaHei",sans-serif}
+#wrap{display:flex;flex-direction:column;height:100vh}
+
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;flex-wrap:wrap;
+  background:var(--panel);border-bottom:1px solid var(--line)}
+.stat{display:flex;align-items:center;gap:6px;background:var(--panel2);
+  padding:5px 11px;border-radius:9px;font-weight:600;white-space:nowrap}
+.stat small{color:var(--dim);font-weight:400}
+.sp{flex:1}
+button{background:var(--panel2);color:var(--txt);border:1px solid var(--line);
+  border-radius:9px;padding:6px 12px;font:600 13px/1.3 inherit;cursor:pointer;white-space:nowrap}
+button:hover:not(:disabled){border-color:var(--accent);filter:brightness(1.15)}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:#1d4ed8;border-color:#3b82f6}
+button.warn{background:#5b1d2a;border-color:#a8324a}
+
+main{display:flex;flex:1;min-height:0}
+#cvBox{flex:1;display:flex;align-items:center;justify-content:center;background:#0a0e15;min-width:0}
+canvas{display:block;border-radius:6px;box-shadow:0 0 40px #000a}
+
+#panel{width:312px;background:var(--panel);border-left:1px solid var(--line);
+  padding:12px;overflow-y:auto;flex-shrink:0}
+#panel::-webkit-scrollbar{width:8px}
+#panel::-webkit-scrollbar-thumb{background:var(--line);border-radius:4px}
+.sec{margin-bottom:14px}
+.sec h3{margin:0 0 8px;font-size:13px;color:var(--dim);letter-spacing:1px}
+.hint{color:var(--dim);font-size:13px;background:var(--panel2);padding:10px;border-radius:9px}
+
+.card{display:flex;align-items:center;gap:10px;background:var(--panel2);
+  border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:7px;cursor:pointer}
+.card:hover{border-color:var(--accent)}
+.card.poor{opacity:.5;cursor:not-allowed}
+.card .ico{font-size:24px;width:32px;text-align:center}
+.card .nm{font-weight:700}
+.card .ds{font-size:12px;color:var(--dim)}
+.card .cost{margin-left:auto;color:var(--gold);font-weight:700;white-space:nowrap}
+
+.tinfo{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:10px}
+.tinfo .row{display:flex;justify-content:space-between;margin:3px 0;font-size:13px}
+.tinfo .row span:first-child{color:var(--dim)}
+.btns{display:flex;gap:8px;margin-top:9px}
+.btns button{flex:1}
+button.poor{opacity:.45;cursor:not-allowed}
+
+.gup{display:flex;align-items:center;gap:8px;background:var(--panel2);
+  border:1px solid var(--line);border-radius:10px;padding:8px 10px;margin-bottom:7px}
+.gup .ico{font-size:20px}
+.gup .nm{font-weight:700;font-size:13px}
+.gup .ds{font-size:12px;color:var(--dim)}
+.gup button{margin-left:auto;color:var(--gold)}
+
+#toasts{position:fixed;top:60px;left:50%;transform:translateX(-50%);z-index:50;
+  display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none}
+.toast{background:#000c;border:1px solid var(--line);padding:8px 18px;border-radius:99px;
+  font-weight:600;animation:tst 2.6s forwards}
+@keyframes tst{0%{opacity:0;transform:translateY(-8px)}10%{opacity:1;transform:none}
+  80%{opacity:1}100%{opacity:0;transform:translateY(-6px)}}
+
+#ov{position:fixed;inset:0;background:#000a;display:none;align-items:center;justify-content:center;z-index:100}
+#ov .box{background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:26px 30px;text-align:center;max-width:340px}
+#ov h2{margin:0 0 10px}
+#ov .big{font-size:26px;color:var(--gold);font-weight:800;margin:10px 0 16px}
+footer{padding:5px 12px;color:var(--dim);font-size:12px;background:var(--panel);border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<div id="wrap">
+  <header>
+    <div class="stat">💰 <span id="hGold">0</span> <small id="hRate"></small></div>
+    <div class="stat">💎 <span id="hGems">0</span></div>
+    <div class="stat">🌊 <span id="hWave">第1波</span></div>
+    <div class="stat">❤️ <span id="hLives">20</span></div>
+    <div class="sp"></div>
+    <button id="btnWave" class="primary">⚔️ 开战</button>
+    <button id="btnAuto">🔁 自动:开</button>
+    <button id="btnSpeed">⏩ x1</button>
+    <button id="btnPrestige" title="重置进度,获得永久钻石加成(每颗+6%伤害和金币)">✨ 转生</button>
+    <button id="btnReset" class="warn" title="清空所有存档">🗑️</button>
+  </header>
+
+  <main>
+    <div id="cvBox"><canvas id="cv" width="896" height="576"></canvas></div>
+    <div id="panel">
+      <div class="sec" id="selSec">
+        <h3>建造 / 升级</h3>
+        <div id="selBox"></div>
+      </div>
+      <div class="sec">
+        <h3>全局强化(金币购买)</h3>
+        <div id="gBox"></div>
+      </div>
+      <div class="sec">
+        <h3>统计</h3>
+        <div class="hint" id="statBox"></div>
+      </div>
+      <div class="sec">
+        <h3>玩法说明</h3>
+        <div class="hint">
+          · 敌人沿道路前进,点击地图上的<b>圆形空地</b>建塔<br>
+          · 防御塔全自动攻击,波次自动推进,适合挂机<br>
+          · 每 10 波出现 BOSS;生命归零会回退 4 波继续<br>
+          · <b>关闭页面也能挂机</b>:按金币/秒结算离线收益(上限12小时)<br>
+          · 推进到 25 波后可<b>转生</b>,钻石永久提升伤害与金币
+        </div>
+      </div>
+    </div>
+  </main>
+  <footer>进度每 10 秒自动保存到本地浏览器 · 卖塔返还 70% 投入</footer>
+</div>
+
+<div id="toasts"></div>
+<div id="ov"><div class="box">
+  <h2>📦 离线收益</h2>
+  <div id="ovText" style="color:var(--dim)"></div>
+  <div class="big" id="ovGold"></div>
+  <button class="primary" id="ovBtn" style="width:100%">领取</button>
+</div></div>
+
+<script>
+'use strict';
+/* ================= 基础 ================= */
+const cv = document.getElementById('cv'), ctx = cv.getContext('2d');
+const W = 896, H = 576, CELL = 64;
+const $ = id => document.getElementById(id);
+const clamp = (v,a,b)=>Math.max(a,Math.min(b,v));
+function fmt(n){
+  if(!isFinite(n)) return '∞';
+  if(n < 1000) return ''+Math.floor(n);
+  const u=['K','M','B','T','q','Q','s','S'];
+  let i=-1;
+  while(n>=1000 && i<u.length-1){ n/=1000; i++; }
+  return (n<10?n.toFixed(2):n<100?n.toFixed(1):Math.floor(n))+u[i];
+}
+function toast(s){
+  const d=document.createElement('div'); d.className='toast'; d.textContent=s;
+  $('toasts').appendChild(d); setTimeout(()=>d.remove(),2700);
+}
+
+/* ================= 地图 ================= */
+const WPC = [[-0.7,1.5],[9.5,1.5],[9.5,4.5],[2.5,4.5],[2.5,7.5],[14.7,7.5]];
+const WP = WPC.map(p=>({x:p[0]*CELL, y:p[1]*CELL}));
+const segLens=[]; let totalLen=0;
+for(let i=0;i<WP.length-1;i++){
+  const L=Math.hypot(WP[i+1].x-WP[i].x, WP[i+1].y-WP[i].y);
+  segLens.push(L); totalLen+=L;
+}
+function posAt(d){
+  let rem=clamp(d,0,totalLen);
+  for(let i=0;i<segLens.length;i++){
+    if(rem<=segLens[i]){
+      const a=WP[i],b=WP[i+1],t=rem/segLens[i];
+      return {x:a.x+(b.x-a.x)*t, y:a.y+(b.y-a.y)*t};
+    }
+    rem-=segLens[i];
+  }
+  return {x:WP[WP.length-1].x, y:WP[WP.length-1].y};
+}
+const SPOTS = [[2,0],[6,0],[9,0],[3,2],[6,2],[10,2],[4,3],[7,3],
+               [1,5],[4,5],[8,5],[6,6],[9,6],[12,6],[3,8],[10,8]]
+  .map((p,i)=>({i, x:p[0]*CELL+32, y:p[1]*CELL+32, tower:null}));
+
+/* ================= 定义 ================= */
+const TOWERS = {
+  arrow : {name:'箭塔', icon:'🏹', color:'#7ec8e3', cost:60,  dmg:9,  rate:2.2, range:115, desc:'攻速快·单体'},
+  cannon: {name:'炮塔', icon:'💣', color:'#e3a85c', cost:140, dmg:26, rate:0.7, range:105, splash:62, desc:'范围溅射伤害'},
+  frost : {name:'冰塔', icon:'❄️', color:'#9ad6ff', cost:110, dmg:5,  rate:1.1, range:105, slow:0.45, slowDur:2, desc:'减速45%两秒'},
+  poison: {name:'毒塔', icon:'☠️', color:'#9ee37d', cost:180, dmg:7,  rate:0.9, range:110, pdps:11, pdur:3, desc:'附加持续毒伤'},
+  tesla : {name:'雷塔', icon:'⚡', color:'#f7e463', cost:320, dmg:32, rate:1.0, range:125, chain:3, desc:'闪电连锁3目标'},
+};
+const ENEMIES = {
+  normal:{hp:1,    speed:52, gold:1,   dmgL:1,  r:12, color:'#ff6b6b'},
+  fast  :{hp:0.55, speed:96, gold:1.1, dmgL:1,  r:10, color:'#ffd93d'},
+  tank  :{hp:3.2,  speed:33, gold:2.3, dmgL:2,  r:15, color:'#b388ff'},
+  boss  :{hp:26,   speed:30, gold:18,  dmgL:10, r:21, color:'#ff4d6d'},
+};
+const GUPS = {
+  dmg :{icon:'⚔️', name:'伤害强化', per:12, base:180, growth:1.9,  max:999, unit:'% 全体伤害'},
+  gold:{icon:'🪙', name:'金币加成', per:12, base:220, growth:1.9,  max:999, unit:'% 金币获取'},
+  spd :{icon:'💨', name:'攻速提升', per:4,  base:480, growth:2.15, max:25,  unit:'% 攻击速度'},
+};
+
+/* ================= 状态 ================= */
+const SAVE_KEY='tdIdleSave1';
+let S = {
+  gold:150, gems:0, wave:1, maxWave:1, runMaxWave:1,
+  lives:20, maxLives:20,
+  gUp:{dmg:0, gold:0, spd:0},
+  speed:1, auto:true, goldRate:0, totalKills:0, prestiges:0, seen:false,
+};
+let towers=[], enemies=[], projs=[], beams=[], parts=[], texts=[];
+let waveState='between';          // between | fighting
+let spawnQueue=[], spawnT=0, spawnInt=0.65, nextT=4;
+let sel=null, hover=null;
+let earnAcc=0, earnT=0;
+
+const dmgMult  = ()=> (1+0.12*S.gUp.dmg)*(1+0.06*S.gems);
+const goldMult = ()=> (1+0.12*S.gUp.gold)*(1+0.06*S.gems);
+const rateMult = ()=> 1+0.04*S.gUp.spd;
+const towerDmg   = t => TOWERS[t.type].dmg*Math.pow(1.33,t.lvl-1)*dmgMult();
+const towerRange = t => TOWERS[t.type].range + (t.lvl-1)*1.5;
+const upCost     = t => Math.round(TOWERS[t.type].cost*0.85*Math.pow(1.55,t.lvl-1));
+const gupCost    = k => Math.round(GUPS[k].base*Math.pow(GUPS[k].growth,S.gUp[k]));
+const prestigeGems = ()=> Math.floor(Math.pow(Math.max(0,S.runMaxWave-15),1.25)/4);
+function earn(g){ S.gold+=g; earnAcc+=g; }
+
+/* ================= 存档 ================= */
+function save(){
+  try{
+    const data={...S, towers:towers.map(t=>({i:t.spotI,type:t.type,lvl:t.lvl,spent:t.spent})), t:Date.now()};
+    localStorage.setItem(SAVE_KEY, JSON.stringify(data));
+  }catch(e){}
+}
+function load(){
+  let data=null;
+  try{ data=JSON.parse(localStorage.getItem(SAVE_KEY)); }catch(e){}
+  if(!data) return;
+  for(const k of ['gold','gems','wave','maxWave','runMaxWave','lives','speed','auto','goldRate','totalKills','prestiges','seen'])
+    if(data[k]!==undefined) S[k]=data[k];
+  if(data.gUp) S.gUp={...S.gUp,...data.gUp};
+  if(Array.isArray(data.towers)) for(const td of data.towers){
+    const spot=SPOTS[td.i];
+    if(!spot || spot.tower || !TOWERS[td.type]) continue;
+    const t={spotI:td.i, type:td.type, lvl:td.lvl||1, spent:td.spent||TOWERS[td.type].cost, cd:0, angle:0};
+    spot.tower=t; towers.push(t);
+  }
+  S.lives=S.maxLives;
+  // 离线收益
+  const away=(Date.now()-(data.t||Date.now()))/1000;
+  if(away>90 && S.goldRate>0){
+    const gain=Math.floor(S.goldRate*Math.min(away,12*3600)*0.5);
+    if(gain>0){
+      const h=Math.floor(away/3600), m=Math.floor(away%3600/60);
+      $('ovText').textContent=`你离开了 ${h>0?h+'小时':''}${m}分钟,防御塔仍在战斗!`;
+      $('ovGold').textContent='💰 +'+fmt(gain);
+      $('ov').style.display='flex';
+      $('ovBtn').onclick=()=>{ earn(gain); $('ov').style.display='none'; save(); };
+    }
+  }
+}
+
+/* ================= 波次 ================= */
+function buildWaveList(w){
+  const list=[];
+  if(w%10===0){
+    const nb=1+Math.floor(w/40);
+    for(let i=0;i<nb;i++) list.push('boss');
+    const extra=6+Math.floor(w/10);
+    for(let i=0;i<extra;i++) list.push(w>=6&&Math.random()<0.5?'tank':'normal');
+    spawnInt=1.0;
+  }else{
+    const n=Math.min(9+Math.ceil(w*0.6),26);
+    for(let i=0;i<n;i++){
+      const r=Math.random();
+      if(w>=6&&r<0.18) list.push('tank');
+      else if(w>=3&&r<0.45) list.push('fast');
+      else list.push('normal');
+    }
+    spawnInt=0.65;
+  }
+  return list;
+}
+function startWave(){
+  if(waveState!=='between') return;
+  waveState='fighting';
+  spawnQueue=buildWaveList(S.wave);
+  spawnT=0;
+  if(S.wave%10===0) toast('⚠️ 第'+S.wave+'波 · BOSS来袭!');
+}
+function spawnEnemy(type){
+  const d=ENEMIES[type];
+  const hp=16*Math.pow(1.17,S.wave-1)*(1+S.wave*0.05)*d.hp;
+  const p=posAt(0);
+  enemies.push({type, hp, maxHp:hp, speed:d.speed, dist:0, x:p.x, y:p.y,
+    slowUntil:0, slowF:1, pdps:0, pUntil:0, pAcc:0, pAccT:0, r:d.r, dead:false});
+}
+function waveCleared(){
+  const bonus=Math.floor((20+S.wave*8)*goldMult());
+  earn(bonus);
+  texts.push({x:W/2,y:H/2-40,str:'波次奖励 +'+fmt(bonus),color:'#ffd166',t:1.6,big:true});
+  S.wave++;
+  S.maxWave=Math.max(S.maxWave,S.wave);
+  S.runMaxWave=Math.max(S.runMaxWave,S.wave);
+  waveState='between'; nextT=3;
+  save();
+}
+function defeat(){
+  S.wave=Math.max(1,S.wave-4);
+  S.lives=S.maxLives;
+  enemies.length=0; projs.length=0; spawnQueue.length=0;
+  waveState='between'; nextT=4;
+  toast('💥 防线崩溃!回退到第 '+S.wave+' 波');
+}
+
+/* ================= 战斗 ================= */
+let gameT=0;
+function dealDamage(e,amt,color){
+  if(e.dead) return;
+  e.hp-=amt;
+  if(texts.length<70) texts.push({x:e.x+(Math.random()*16-8),y:e.y-14,str:fmt(amt),color:color||'#fff',t:0.8});
+}
+function killEnemy(e){
+  e.dead=true;
+  const g=Math.max(1,Math.floor((3+S.wave*1.2)*ENEMIES[e.type].gold*goldMult()));
+  earn(g); S.totalKills++;
+  texts.push({x:e.x,y:e.y-22,str:'+'+fmt(g),color:'#ffd166',t:1});
+  for(let i=0;i<8;i++){
+    const a=Math.random()*Math.PI*2, sp=40+Math.random()*70;
+    parts.push({x:e.x,y:e.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t:0.5,maxT:0.5,color:ENEMIES[e.type].color,r:2+Math.random()*2});
+  }
+}
+function fire(t,target){
+  const def=TOWERS[t.type], dmg=towerDmg(t);
+  t.angle=Math.atan2(target.y-t.y,target.x-t.x);
+  if(t.type==='tesla'){
+    let cur=target, hit=[target];
+    dealDamage(cur,dmg,'#f7e463');
+    if(cur.hp<=0) killEnemy(cur);
+    let pts=[{x:t.x,y:t.y},{x:cur.x,y:cur.y}];
+    for(let i=1;i<def.chain;i++){
+      let best=null,bd=110*110;
+      for(const e of enemies){
+        if(e.dead||hit.includes(e)) continue;
+        const d2=(e.x-cur.x)**2+(e.y-cur.y)**2;
+        if(d2<bd){bd=d2;best=e;}
+      }
+      if(!best) break;
+      const cdmg=dmg*Math.pow(0.72,i);
+      dealDamage(best,cdmg,'#f7e463');
+      if(best.hp<=0) killEnemy(best);
+      hit.push(best); pts.push({x:best.x,y:best.y}); cur=best;
+    }
+    beams.push({pts,t:0.14});
+  }else{
+    const speed = t.type==='cannon'?300:t.type==='frost'?380:480;
+    projs.push({x:t.x,y:t.y,tx:target.x,ty:target.y,target,speed,dmg,type:t.type,lvl:t.lvl});
+  }
+}
+function projHit(p){
+  const def=TOWERS[p.type];
+  if(p.type==='cannon'){
+    for(const e of enemies){
+      if(e.dead) continue;
+      const d=Math.hypot(e.x-p.x,e.y-p.y);
+      if(d<=def.splash){
+        dealDamage(e, p.dmg*(e===p.target?1:0.65), '#e3a85c');
+        if(e.hp<=0) killEnemy(e);
+      }
+    }
+    for(let i=0;i<10;i++){
+      const a=Math.random()*Math.PI*2,sp=30+Math.random()*90;
+      parts.push({x:p.x,y:p.y,vx:Math.cos(a)*sp,vy:Math.sin(a)*sp,t:0.35,maxT:0.35,color:'#ffb84d',r:2.5});
+    }
+    return;
+  }
+  const e=p.target;
+  if(!e||e.dead) return;
+  if(p.type==='frost'){
+    dealDamage(e,p.dmg,'#9ad6ff');
+    const f = e.type==='boss' ? 1-(1-def.slow)*0.5 : def.slow;
+    e.slowF=Math.min(e.slowF===1||gameT>=e.slowUntil?1:e.slowF, f);
+    if(gameT>=e.slowUntil) e.slowF=f;
+    e.slowUntil=gameT+def.slowDur;
+  }else if(p.type==='poison'){
+    dealDamage(e,p.dmg,'#9ee37d');
+    const dps=def.pdps*Math.pow(1.33,p.lvl-1)*dmgMult();
+    e.pdps=Math.max(e.pdps&&gameT<e.pUntil?e.pdps:0,dps);
+    e.pUntil=gameT+def.pdur;
+  }else{
+    dealDamage(e,p.dmg,'#cfe8ff');
+  }
+  if(e.hp<=0) killEnemy(e);
+}
+
+function update(dt){
+  gameT+=dt;
+  // 波次推进
+  if(waveState==='between'){
+    if(S.auto){ nextT-=dt; if(nextT<=0) startWave(); }
+  }else{
+    if(spawnQueue.length){
+      spawnT-=dt;
+      if(spawnT<=0){ spawnEnemy(spawnQueue.shift()); spawnT=spawnInt; }
+    }
+    if(!spawnQueue.length && !enemies.length) waveCleared();
+  }
+  // 塔
+  for(const t of towers){
+    t.cd-=dt;
+    if(t.cd>0) continue;
+    const rng=towerRange(t), r2=rng*rng;
+    let best=null;
+    for(const e of enemies){
+      if(e.dead) continue;
+      const d2=(e.x-t.x)**2+(e.y-t.y)**2;
+      if(d2<=r2 && (!best||e.dist>best.dist)) best=e;
+    }
+    if(best){ fire(t,best); t.cd=1/(TOWERS[t.type].rate*rateMult()); }
+  }
+  // 投射物
+  for(let i=projs.length-1;i>=0;i--){
+    const p=projs[i];
+    if(p.target&&!p.target.dead){ p.tx=p.target.x; p.ty=p.target.y; }
+    const dx=p.tx-p.x, dy=p.ty-p.y, d=Math.hypot(dx,dy), step=p.speed*dt;
+    if(d<=step+6){ p.x=p.tx;p.y=p.ty; projHit(p); projs.splice(i,1); }
+    else { p.x+=dx/d*step; p.y+=dy/d*step; }
+  }
+  // 敌人
+  for(let i=enemies.length-1;i>=0;i--){
+    const e=enemies[i];
+    if(e.dead){ enemies.splice(i,1); continue; }
+    const slow = gameT<e.slowUntil ? e.slowF : 1;
+    e.dist += e.speed*slow*dt;
+    const p=posAt(e.dist); e.x=p.x; e.y=p.y;
+    if(gameT<e.pUntil&&e.pdps>0){
+      const pd=e.pdps*dt;
+      e.hp-=pd; e.pAcc+=pd; e.pAccT+=dt;
+      if(e.pAccT>=0.5){
+        if(texts.length<70) texts.push({x:e.x,y:e.y-14,str:fmt(e.pAcc),color:'#9ee37d',t:0.7});
+        e.pAcc=0; e.pAccT=0;
+      }
+    }
+    if(e.hp<=0){ killEnemy(e); enemies.splice(i,1); continue; }
+    if(e.dist>=totalLen){
+      e.dead=true; enemies.splice(i,1);
+      S.lives-=ENEMIES[e.type].dmgL;
+      texts.push({x:W-60,y:H-90,str:'-'+ENEMIES[e.type].dmgL+'❤️',color:'#ff6b6b',t:1});
+      if(S.lives<=0){ defeat(); break; }
+    }
+  }
+  // 特效
+  for(let i=beams.length-1;i>=0;i--){ beams[i].t-=dt; if(beams[i].t<=0) beams.splice(i,1); }
+  for(let i=parts.length-1;i>=0;i--){
+    const p=parts[i]; p.t-=dt;
+    if(p.t<=0){ parts.splice(i,1); continue; }
+    p.x+=p.vx*dt; p.y+=p.vy*dt; p.vy+=120*dt;
+  }
+  if(parts.length>220) parts.splice(0,parts.length-220);
+  for(let i=texts.length-1;i>=0;i--){
+    const t=texts[i]; t.t-=dt; t.y-=28*dt;
+    if(t.t<=0) texts.splice(i,1);
+  }
+}
+
+/* ================= 绘制 ================= */
+const bg=document.createElement('canvas'); bg.width=W; bg.height=H;
+(function drawBG(){
+  const c=bg.getContext('2d');
+  for(let r=0;r<9;r++)for(let col=0;col<14;col++){
+    c.fillStyle=(r+col)%2?'#2b6647':'#2f7050';
+    c.fillRect(col*CELL,r*CELL,CELL,CELL);
+  }
+  // 路
+  c.lineCap='round'; c.lineJoin='round';
+  c.strokeStyle='#8a6a3f'; c.lineWidth=50;
+  c.beginPath(); c.moveTo(WP[0].x,WP[0].y);
+  for(let i=1;i<WP.length;i++) c.lineTo(WP[i].x,WP[i].y);
+  c.stroke();
+  c.strokeStyle='#c9a36b'; c.lineWidth=42; c.stroke();
+  c.setLineDash([10,16]); c.strokeStyle='#b08a52'; c.lineWidth=3; c.stroke();
+  c.setLineDash([]);
+  // 起点终点
+  c.font='22px serif'; c.textAlign='center'; c.textBaseline='middle';
+  c.fillText('🚩',26,WP[0].y-28); c.fillText('🏰',W-28,WP[WP.length-1].y-30);
+  // 塔位
+  for(const s of SPOTS){
+    c.beginPath(); c.arc(s.x,s.y,24,0,7);
+    c.fillStyle='#3c4557'; c.fill();
+    c.lineWidth=2; c.strokeStyle='#525e76'; c.stroke();
+    c.beginPath(); c.arc(s.x,s.y,16,0,7);
+    c.fillStyle='#333b4b'; c.fill();
+  }
+})();
+
+function draw(){
+  ctx.drawImage(bg,0,0);
+  // 选中/悬停高亮
+  const focus = sel||hover;
+  if(focus){
+    ctx.beginPath(); ctx.arc(focus.x,focus.y,26,0,7);
+    ctx.strokeStyle = sel===focus?'#4cc9f0':'#ffffff55'; ctx.lineWidth=3; ctx.stroke();
+    if(focus.tower){
+      ctx.beginPath(); ctx.arc(focus.x,focus.y,towerRange(focus.tower),0,7);
+      ctx.fillStyle='#4cc9f014'; ctx.fill();
+      ctx.strokeStyle='#4cc9f077'; ctx.lineWidth=1.5; ctx.setLineDash([6,6]); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  // 塔
+  ctx.textAlign='center'; ctx.textBaseline='middle';
+  for(const t of towers){
+    const s=SPOTS[t.spotI]; t.x=s.x; t.y=s.y;
+    const def=TOWERS[t.type];
+    ctx.beginPath(); ctx.arc(s.x,s.y,21,0,7);
+    ctx.fillStyle='#222a3a'; ctx.fill();
+    ctx.lineWidth=3; ctx.strokeStyle=def.color; ctx.stroke();
+    ctx.save(); ctx.translate(s.x,s.y); ctx.rotate(t.angle);
+    ctx.strokeStyle=def.color; ctx.lineWidth=4;
+    ctx.beginPath(); ctx.moveTo(8,0); ctx.lineTo(20,0); ctx.stroke();
+    ctx.restore();
+    ctx.font='20px serif'; ctx.fillText(def.icon,s.x,s.y-1);
+    // 等级
+    ctx.fillStyle='#000a';
+    ctx.beginPath(); ctx.arc(s.x+16,s.y+16,9,0,7); ctx.fill();
+    ctx.fillStyle='#fff'; ctx.font='bold 10px sans-serif';
+    ctx.fillText(t.lvl,s.x+16,s.y+16.5);
+  }
+  // 敌人
+  for(const e of enemies){
+    const d=ENEMIES[e.type];
+    ctx.save(); ctx.translate(e.x,e.y);
+    const ahead=posAt(e.dist+2), ang=Math.atan2(ahead.y-e.y,ahead.x-e.x);
+    ctx.fillStyle=d.color;
+    if(e.type==='fast'){
+      ctx.rotate(ang);
+      ctx.beginPath(); ctx.moveTo(12,0); ctx.lineTo(-8,8); ctx.lineTo(-8,-8); ctx.closePath(); ctx.fill();
+    }else if(e.type==='tank'){
+      ctx.rotate(ang);
+      ctx.fillRect(-12,-12,24,24);
+      ctx.fillStyle='#00000033'; ctx.fillRect(-12,-12,24,8);
+    }else{
+      ctx.beginPath(); ctx.arc(0,0,e.r,0,7); ctx.fill();
+      if(e.type==='boss'){
+        ctx.strokeStyle='#fff7'; ctx.lineWidth=3;
+        ctx.beginPath(); ctx.arc(0,0,e.r+4,0,7); ctx.stroke();
+        ctx.font='16px serif'; ctx.textAlign='center'; ctx.textBaseline='middle';
+        ctx.fillText('👑',0,-1);
+      }
+    }
+    ctx.restore();
+    // 状态圈
+    if(gameT<e.slowUntil){ ctx.strokeStyle='#9ad6ff'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(e.x,e.y,e.r+3,0,7); ctx.stroke(); }
+    if(gameT<e.pUntil){ ctx.strokeStyle='#9ee37d88'; ctx.lineWidth=2; ctx.beginPath(); ctx.arc(e.x,e.y,e.r+6,0,7); ctx.stroke(); }
+    // 血条
+    const w=Math.max(26,e.r*2.2), hpr=clamp(e.hp/e.maxHp,0,1);
+    ctx.fillStyle='#000a'; ctx.fillRect(e.x-w/2,e.y-e.r-12,w,5);
+    ctx.fillStyle=hpr>0.5?'#7ee081':hpr>0.25?'#ffd93d':'#ff6b6b';
+    ctx.fillRect(e.x-w/2,e.y-e.r-12,w*hpr,5);
+  }
+  // 投射物
+  for(const p of projs){
+    const def=TOWERS[p.type];
+    ctx.fillStyle=def.color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.type==='cannon'?6:4,0,7); ctx.fill();
+  }
+  // 闪电
+  for(const b of beams){
+    ctx.strokeStyle='#f7e463'; ctx.lineWidth=2.5; ctx.globalAlpha=clamp(b.t/0.14,0,1);
+    ctx.beginPath();
+    for(let i=0;i<b.pts.length-1;i++){
+      const a=b.pts[i],c2=b.pts[i+1];
+      ctx.moveTo(a.x,a.y);
+      const mx=(a.x+c2.x)/2+(Math.random()*14-7), my=(a.y+c2.y)/2+(Math.random()*14-7);
+      ctx.lineTo(mx,my); ctx.lineTo(c2.x,c2.y);
+    }
+    ctx.stroke(); ctx.globalAlpha=1;
+  }
+  // 粒子
+  for(const p of parts){
+    ctx.globalAlpha=clamp(p.t/p.maxT,0,1);
+    ctx.fillStyle=p.color;
+    ctx.beginPath(); ctx.arc(p.x,p.y,p.r,0,7); ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  // 飘字
+  for(const t of texts){
+    ctx.globalAlpha=clamp(t.t/0.4,0,1);
+    ctx.font=(t.big?'bold 22px':'bold 13px')+' sans-serif';
+    ctx.textAlign='center'; ctx.textBaseline='middle';
+    ctx.strokeStyle='#000'; ctx.lineWidth=3; ctx.strokeText(t.str,t.x,t.y);
+    ctx.fillStyle=t.color; ctx.fillText(t.str,t.x,t.y);
+  }
+  ctx.globalAlpha=1;
+  // 顶部提示
+  if(waveState==='between'){
+    ctx.font='bold 17px sans-serif'; ctx.textAlign='center';
+    ctx.fillStyle='#000a'; ctx.fillRect(W/2-130,10,260,32);
+    ctx.fillStyle='#ffd166';
+    ctx.fillText(S.auto?`第 ${S.wave} 波 · ${Math.max(0,nextT).toFixed(1)}s 后开始`:`点击「开战」开始第 ${S.wave} 波`,W/2,27);
+  }
+  // BOSS血条
+  const boss=enemies.find(e=>e.type==='boss');
+  if(boss){
+    const bw=320, r=clamp(boss.hp/boss.maxHp,0,1);
+    ctx.fillStyle='#000b'; ctx.fillRect(W/2-bw/2-3,H-36,bw+6,20);
+    ctx.fillStyle='#5b1d2a'; ctx.fillRect(W/2-bw/2,H-33,bw,14);
+    ctx.fillStyle='#ff4d6d'; ctx.fillRect(W/2-bw/2,H-33,bw*r,14);
+    ctx.fillStyle='#fff'; ctx.font='bold 12px sans-serif'; ctx.textAlign='center';
+    ctx.fillText('👑 BOSS  '+fmt(boss.hp)+' / '+fmt(boss.maxHp),W/2,H-26);
+  }
+}
+
+/* ================= 面板 UI ================= */
+function renderPanel(){
+  const box=$('selBox');
+  if(!sel){
+    box.innerHTML='<div class="hint">👆 点击地图上的<b>圆形空地</b>建造防御塔;点击已有塔可升级或出售。</div>';
+    return;
+  }
+  if(!sel.tower){
+    box.innerHTML='';
+    for(const key in TOWERS){
+      const d=TOWERS[key];
+      const card=document.createElement('div');
+      card.className='card'; card.dataset.cost=d.cost;
+      card.innerHTML=`<div class="ico">${d.icon}</div>
+        <div><div class="nm">${d.name}</div><div class="ds">${d.desc}</div></div>
+        <div class="cost">💰${fmt(d.cost)}</div>`;
+      card.onclick=()=>{
+        if(S.gold<d.cost){ toast('金币不足'); return; }
+        S.gold-=d.cost;
+        const t={spotI:sel.i,type:key,lvl:1,spent:d.cost,cd:0,angle:0,x:sel.x,y:sel.y};
+        sel.tower=t; towers.push(t);
+        renderPanel(); save();
+      };
+      box.appendChild(card);
+    }
+    return;
+  }
+  const t=sel.tower, d=TOWERS[t.type];
+  const dps=towerDmg(t)*d.rate*rateMult();
+  const uc=upCost(t), sv=Math.floor(t.spent*0.7);
+  box.innerHTML=`<div class="tinfo">
+    <div style="font-weight:800;font-size:15px;margin-bottom:6px">${d.icon} ${d.name} <span style="color:var(--accent)">Lv.${t.lvl}</span></div>
+    <div class="row"><span>单发伤害</span><b>${fmt(towerDmg(t))}</b></div>
+    <div class="row"><span>攻击速度</span><b>${(d.rate*rateMult()).toFixed(2)}/秒</b></div>
+    <div class="row"><span>射程</span><b>${Math.round(towerRange(t))}</b></div>
+    <div class="row"><span>DPS(单体)</span><b style="color:var(--gold)">${fmt(dps)}</b></div>
+    <div class="row"><span>已投入</span><b>${fmt(t.spent)}</b></div>
+    <div class="btns">
+      <button class="primary" id="btnUp" data-cost="${uc}">⬆ 升级 💰${fmt(uc)}</button>
+      <button class="warn" id="btnSell">出售 +${fmt(sv)}</button>
+    </div>
+  </div>`;
+  $('btnUp').onclick=()=>{
+    const c=upCost(t);
+    if(S.gold<c){ toast('金币不足'); return; }
+    S.gold-=c; t.spent+=c; t.lvl++;
+    renderPanel(); save();
+  };
+  $('btnSell').onclick=()=>{
+    earn(Math.floor(t.spent*0.7));
+    towers.splice(towers.indexOf(t),1);
+    sel.tower=null;
+    renderPanel(); save();
+  };
+}
+function renderGlobals(){
+  const box=$('gBox'); box.innerHTML='';
+  for(const k in GUPS){
+    const g=GUPS[k], lv=S.gUp[k], maxed=lv>=g.max;
+    const c=gupCost(k);
+    const row=document.createElement('div');
+    row.className='gup';
+    row.innerHTML=`<div class="ico">${g.icon}</div>
+      <div><div class="nm">${g.name} <span style="color:var(--accent)">Lv.${lv}${maxed?'(满)':''}</span></div>
+      <div class="ds">当前 +${lv*g.per}${g.unit}</div></div>
+      <button data-cost="${maxed?'':c}" ${maxed?'disabled':''}>${maxed?'已满级':'💰'+fmt(c)}</button>`;
+    if(!maxed) row.querySelector('button').onclick=()=>{
+      const cost=gupCost(k);
+      if(S.gold<cost){ toast('金币不足'); return; }
+      S.gold-=cost; S.gUp[k]++;
+      renderGlobals(); renderPanel(); save();
+    };
+    box.appendChild(row);
+  }
+}
+function refreshHeader(){
+  $('hGold').textContent=fmt(S.gold);
+  $('hRate').textContent=S.goldRate>0?fmt(S.goldRate)+'/秒':'';
+  $('hGems').textContent=fmt(S.gems);
+  $('hWave').textContent='第'+S.wave+'波'+(waveState==='fighting'?' · 剩'+(enemies.length+spawnQueue.length):'')+
+    (S.maxWave>S.wave?' (最高'+S.maxWave+')':'');
+  $('hLives').textContent=S.lives+'/'+S.maxLives;
+  $('btnWave').disabled = waveState!=='between';
+  $('btnWave').textContent = waveState==='between'?'⚔️ 开战':'⚔️ 战斗中…';
+  const pg=prestigeGems(), ok=S.runMaxWave>=25&&pg>0;
+  $('btnPrestige').textContent='✨ 转生'+(ok?' +'+pg+'💎':'');
+  $('btnPrestige').disabled=!ok;
+  $('btnPrestige').title=ok?'转生重置进度,获得 '+pg+' 颗钻石(每颗永久+6%伤害与金币)'
+    :'本轮推进到第25波后解锁(当前最高:第'+S.runMaxWave+'波)';
+}
+function refreshAfford(){
+  document.querySelectorAll('[data-cost]').forEach(el=>{
+    const c=+el.dataset.cost;
+    if(!c) return;
+    el.classList.toggle('poor', S.gold<c);
+  });
+}
+setInterval(refreshAfford,250);
+
+/* ================= 交互 ================= */
+function evXY(ev){
+  const r=cv.getBoundingClientRect();
+  return {x:(ev.clientX-r.left)*W/r.width, y:(ev.clientY-r.top)*H/r.height};
+}
+function spotAt(p){
+  for(const s of SPOTS) if(Math.hypot(s.x-p.x,s.y-p.y)<=28) return s;
+  return null;
+}
+cv.addEventListener('click',ev=>{
+  const s=spotAt(evXY(ev));
+  sel = (s===sel)?null:s;
+  renderPanel();
+});
+cv.addEventListener('mousemove',ev=>{
+  hover=spotAt(evXY(ev));
+  cv.style.cursor=hover?'pointer':'default';
+});
+cv.addEventListener('mouseleave',()=>hover=null);
+
+$('btnWave').onclick=()=>{
+  if(waveState!=='between') return;
+  const early=nextT>0.5&&S.auto;
+  startWave();
+  if(early){ const b=Math.floor(S.wave*3*goldMult()); earn(b); toast('提前开战 +'+fmt(b)+'金币'); }
+};
+$('btnAuto').onclick=()=>{
+  S.auto=!S.auto;
+  $('btnAuto').textContent='🔁 自动:'+(S.auto?'开':'关');
+  if(S.auto&&waveState==='between') nextT=Math.min(nextT,3);
+  save();
+};
+$('btnSpeed').onclick=()=>{
+  S.speed=S.speed>=4?1:S.speed*2;
+  $('btnSpeed').textContent='⏩ x'+S.speed;
+  save();
+};
+$('btnPrestige').onclick=()=>{
+  const pg=prestigeGems();
+  if(S.runMaxWave<25||pg<1) return;
+  if(!confirm('转生将重置:金币、防御塔、全局强化、波次进度。\n获得 '+pg+' 颗💎钻石(永久 +'+pg*6+'% 伤害与金币)。\n确定转生吗?')) return;
+  S.gems+=pg; S.prestiges++;
+  S.gold=150; S.wave=1; S.runMaxWave=1; S.lives=S.maxLives;
+  S.gUp={dmg:0,gold:0,spd:0};
+  towers.length=0; for(const s of SPOTS) s.tower=null;
+  enemies.length=0; projs.length=0; spawnQueue.length=0;
+  waveState='between'; nextT=4; sel=null;
+  renderPanel(); renderGlobals(); save();
+  toast('✨ 转生成功!+'+pg+'💎');
+};
+$('btnReset').onclick=()=>{
+  if(!confirm('确定要清空全部存档重新开始吗?(包括钻石)')) return;
+  if(!confirm('真的确定?此操作不可恢复!')) return;
+  localStorage.removeItem(SAVE_KEY);
+  location.reload();
+};
+
+/* ================= 画布缩放 ================= */
+function fit(){
+  const box=$('cvBox');
+  const s=Math.min((box.clientWidth-16)/W,(box.clientHeight-16)/H);
+  cv.style.width=(W*s)+'px'; cv.style.height=(H*s)+'px';
+}
+window.addEventListener('resize',fit);
+
+/* ================= 主循环 ================= */
+let lastTs=performance.now();
+function loop(ts){
+  let dt=(ts-lastTs)/1000; lastTs=ts;
+  if(dt>5){ // 切后台回来:按离线结算
+    const gain=Math.floor(S.goldRate*dt*0.5);
+    if(gain>0){ earn(gain); toast('挂机收益 +'+fmt(gain)+'💰'); }
+    dt=0.05;
+  }
+  dt=Math.min(dt,0.05);
+  const gdt=dt*S.speed;
+  update(gdt);
+  // 收益速率统计(按真实时间)
+  earnT+=dt;
+  if(earnT>=5){
+    const r=earnAcc/earnT;
+    S.goldRate=S.goldRate?S.goldRate*0.7+r*0.3:r;
+    earnAcc=0; earnT=0;
+  }
+  draw();
+  refreshHeader();
+  $('statBox').innerHTML=`总击杀:<b>${fmt(S.totalKills)}</b> · 转生:<b>${S.prestiges}</b> 次<br>历史最高:<b>第 ${S.maxWave} 波</b> · 钻石加成:<b style="color:var(--gem)">+${S.gems*6}%</b>`;
+  requestAnimationFrame(loop);
+}
+
+/* ================= 启动 ================= */
+load();
+$('btnAuto').textContent='🔁 自动:'+(S.auto?'开':'关');
+$('btnSpeed').textContent='⏩ x'+S.speed;
+fit(); renderPanel(); renderGlobals();
+if(!S.seen){ S.seen=true; toast('👆 点击地图上的圆形空地,建造你的第一座塔!'); }
+setInterval(save,10000);
+window.addEventListener('visibilitychange',()=>{ if(document.hidden) save(); });
+window.addEventListener('beforeunload',save);
+requestAnimationFrame(loop);
+</script>
+</body>
+</html>
